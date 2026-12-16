@@ -1,5 +1,6 @@
 const AUTH_URL = '/api/auth';
 const IRRIGATION_URL = '/api/irrigation';
+const REPORTING_URL = '/api/reporting';
 
 const $ = (id) => document.getElementById(id);
 let token = sessionStorage.getItem('token');
@@ -68,7 +69,8 @@ function renderParcelles(parcelles) {
   }
   parcelles.forEach((p) => {
     const tr = document.createElement('tr');
-        const deleteButton = document.createElement('button');
+
+    const deleteButton = document.createElement('button');
     deleteButton.type = 'button';
     deleteButton.className = 'small danger';
     deleteButton.textContent = 'Supprimer';
@@ -139,6 +141,57 @@ function renderArrosages(arrosages) {
   });
 }
 
+function barre(type, valeur, maximum) {
+  const track = document.createElement('div');
+  track.className = 'bar-track';
+
+  const bar = document.createElement('div');
+  bar.className = `bar ${type}`;
+  bar.style.width = valeur === null ? '0%' : `${(valeur / (maximum || 1)) * 70}%`;
+
+  const text = document.createElement('span');
+  text.className = 'bar-value';
+  text.textContent = valeur === null ? 'non saisi' : `${valeur} L`;
+
+  track.append(bar, text);
+  return track;
+}
+
+function renderRapport(lignes) {
+  const body = $('rapport-body');
+  const chart = $('rapport-chart');
+  body.replaceChildren();
+  chart.replaceChildren();
+
+  if (lignes.length === 0) {
+    body.append(emptyRow(6, 'Aucune donnée de consommation pour le moment.'));
+    return;
+  }
+
+  const maximum = Math.max(...lignes.map((l) => Math.max(l.prevu_l, l.reel_l ?? 0)));
+
+  lignes.forEach((l) => {
+    const tr = document.createElement('tr');
+    tr.append(
+      cell(l.mois),
+      cell(l.parcelle),
+      cell(l.nb_arrosages),
+      cell(l.prevu_l),
+      cell(l.reel_l ?? '—'),
+      cell(l.ecart_l ?? '—')
+    );
+    body.append(tr);
+
+    const row = document.createElement('div');
+    row.className = 'bar-row';
+    const label = document.createElement('div');
+    label.className = 'bar-label';
+    label.textContent = `${l.mois} · ${l.parcelle}`;
+    row.append(label, barre('prevu', l.prevu_l, maximum), barre('reel', l.reel_l, maximum));
+    chart.append(row);
+  });
+}
+
 async function loadParcelles() {
   renderParcelles(await get(`${IRRIGATION_URL}/parcelles`));
 }
@@ -147,23 +200,18 @@ async function loadArrosages() {
   renderArrosages(await get(`${IRRIGATION_URL}/arrosages`));
 }
 
-async function refresh() {
-  try {
-    await Promise.all([loadParcelles(), loadArrosages()]);
-  } catch (err) {
-    showMessage(err.message, true);
-  }
+async function loadRapport() {
+  renderRapport(await get(`${REPORTING_URL}/rapports/consommation`));
 }
-async function deleteParcelle(parcelle) {
-  const question = `Supprimer la parcelle « ${parcelle.nom} » et tous ses arrosages ?`;
-  if (!window.confirm(question)) return;
-  try {
-    await api(`${IRRIGATION_URL}/parcelles/${parcelle.id}`, { method: 'DELETE' });
-    showMessage(`Parcelle « ${parcelle.nom} » supprimée.`);
-    await Promise.all([loadParcelles(), loadArrosages()]);
-  } catch (err) {
-    showMessage(err.message, true);
-  }
+
+async function refresh() {
+  const resultats = await Promise.allSettled([
+    loadParcelles(),
+    loadArrosages(),
+    loadRapport(),
+  ]);
+  const echec = resultats.find((r) => r.status === 'rejected');
+  if (echec) showMessage(echec.reason.message, true);
 }
 
 async function saveReal(id, value) {
@@ -174,7 +222,19 @@ async function saveReal(id, value) {
   try {
     await patch(`${IRRIGATION_URL}/arrosages/${id}`, { volume_reel_l: Number(value) });
     showMessage('Consommation réelle enregistrée.');
-    await loadArrosages();
+    await Promise.all([loadArrosages(), loadRapport()]);
+  } catch (err) {
+    showMessage(err.message, true);
+  }
+}
+
+async function deleteParcelle(parcelle) {
+  const question = `Supprimer la parcelle « ${parcelle.nom} » et tous ses arrosages ?`;
+  if (!window.confirm(question)) return;
+  try {
+    await api(`${IRRIGATION_URL}/parcelles/${parcelle.id}`, { method: 'DELETE' });
+    showMessage(`Parcelle « ${parcelle.nom} » supprimée.`);
+    await Promise.all([loadParcelles(), loadArrosages(), loadRapport()]);
   } catch (err) {
     showMessage(err.message, true);
   }
@@ -233,7 +293,7 @@ $('arrosage-form').addEventListener('submit', async (e) => {
     });
     showMessage(`Arrosage planifié le ${arrosage.date_arrosage}.`);
     e.target.reset();
-    await loadArrosages();
+    await Promise.all([loadArrosages(), loadRapport()]);
   } catch (err) {
     showMessage(err.message, true);
   }
