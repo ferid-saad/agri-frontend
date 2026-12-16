@@ -27,13 +27,12 @@
       </form>
     </section>
 
-        <div id="app-section">
+    <div id="app-section" hidden>
       <section>
         <h2>Mes parcelles</h2>
         <div class="table-wrap">
           <table>
             <thead>
-              
               <tr><th>N°</th><th>Nom</th><th>Surface (ha)</th><th>Culture</th><th>Action</th></tr>
             </thead>
             <tbody id="parcelles-body"></tbody>
@@ -73,6 +72,27 @@
           <label>Volume prévu (litres) <input type="number" id="a-volume" step="0.01" min="0.01" required></label>
           <button type="submit">Planifier l'arrosage</button>
         </form>
+      </section>
+
+      <section>
+        <h2>Consommation par mois</h2>
+        <p class="hint">Volume prévu et volume réel, par parcelle et par mois.</p>
+        <div class="legend">
+          <span class="l-prevu">Prévu</span>
+          <span class="l-reel">Réel</span>
+        </div>
+        <div id="rapport-chart"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mois</th><th>Parcelle</th><th>Arrosages</th>
+                <th>Prévu (L)</th><th>Réel (L)</th><th>Écart (L)</th>
+              </tr>
+            </thead>
+            <tbody id="rapport-body"></tbody>
+          </table>
+        </div>
       </section>
     </div>
   </main>
