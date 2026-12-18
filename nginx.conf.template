@@ -1,0 +1,17 @@
+server {
+  listen 80;
+  root /usr/share/nginx/html;
+  index index.html;
+
+  location /api/auth/ {
+    proxy_pass ${AUTH_UPSTREAM}/;
+  }
+
+  location /api/irrigation/ {
+    proxy_pass ${IRRIGATION_UPSTREAM}/;
+  }
+
+  location /api/reporting/ {
+    proxy_pass ${REPORTING_UPSTREAM}/;
+  }
+}
