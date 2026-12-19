@@ -1,4 +1,4 @@
-FROM nginx:1.27-alpine
+FROM nginx:1.29-alpine
 RUN apk upgrade --no-cache
 ENV AUTH_UPSTREAM=http://auth-service:3000 \
     IRRIGATION_UPSTREAM=http://irrigation-service:3001 \
