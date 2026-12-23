@@ -1,4 +1,7 @@
 server {
+  location ~ ^/api/[^/]+/metrics$ {
+    return 404;
+  }
   listen 80;
   root /usr/share/nginx/html;
   index index.html;
